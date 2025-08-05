@@ -1,196 +1,156 @@
-# Smart Job Queue System - Makefile
-# Development and deployment commands
+# Sol JobQueue Makefile
 
-.PHONY: help build test clean dev-start dev-stop dev-reset lint format
+.PHONY: help build up down logs clean test cli
 
 # Default target
-help: ## Show this help message
-	@echo "Smart Job Queue System - Available Commands:"
+help:
+	@echo "Sol JobQueue - Available Commands:"
 	@echo ""
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}'
+	@echo "Docker Operations:"
+	@echo "  build    - Build all Docker images"
+	@echo "  up       - Start all services"
+	@echo "  down     - Stop all services"
+	@echo "  logs     - Show logs for all services"
+	@echo "  clean    - Remove all containers and volumes"
+	@echo ""
+	@echo "Development:"
+	@echo "  test     - Run tests for all services"
+	@echo "  cli      - Run CLI tool"
+	@echo "  cli-test - Test CLI with sample commands"
+	@echo ""
+	@echo "Monitoring:"
+	@echo "  monitoring - Start with monitoring stack (Prometheus + Grafana)"
+	@echo ""
+	@echo "Individual Services:"
+	@echo "  build-job-service        - Build job service only"
+	@echo "  build-worker-service     - Build worker service only"
+	@echo "  build-notification-service - Build notification service only"
+	@echo "  build-web-dashboard      - Build web dashboard only"
+	@echo "  build-cli                - Build CLI tool only"
 
-# Development Environment
-dev-start: ## Start all services via docker-compose
-	@echo "🚀 Starting Smart Job Queue System..."
-	docker-compose -f deployments/docker-compose/docker-compose.yml up -d
-	@echo "✅ Services started. Dashboard available at http://localhost:8080"
+# Build all services
+build:
+	@echo "Building all Docker images..."
+	docker-compose build
 
-dev-stop: ## Stop all services
-	@echo "🛑 Stopping Smart Job Queue System..."
-	docker-compose -f deployments/docker-compose/docker-compose.yml down
-	@echo "✅ Services stopped"
+# Start all services
+up:
+	@echo "Starting Sol JobQueue services..."
+	docker-compose up -d
 
-dev-reset: ## Reset databases and queues (WARNING: This will delete all data)
-	@echo "⚠️  Resetting databases and queues..."
-	docker-compose -f deployments/docker-compose/docker-compose.yml down -v
-	docker-compose -f deployments/docker-compose/docker-compose.yml up -d
-	@echo "✅ Reset complete"
+# Start with monitoring
+monitoring:
+	@echo "Starting Sol JobQueue with monitoring stack..."
+	docker-compose --profile monitoring up -d
 
-# Building
-build: ## Build all services
-	@echo "🔨 Building all services..."
-	@for service in services/*; do \
-		if [ -d "$$service" ] && [ -f "$$service/go.mod" ]; then \
-			echo "Building $$(basename $$service)..."; \
-			cd $$service && go build -o bin/$$(basename $$service) . && cd ../..; \
-		fi; \
-	done
-	@echo "✅ All services built"
+# Stop all services
+down:
+	@echo "Stopping Sol JobQueue services..."
+	docker-compose down
 
-build-job-api: ## Build job-api service
-	@echo "🔨 Building job-api service..."
-	cd services/job-api && go build -o bin/job-api .
+# Show logs
+logs:
+	@echo "Showing logs for all services..."
+	docker-compose logs -f
 
-build-job-worker: ## Build job-worker service
-	@echo "🔨 Building job-worker service..."
-	cd services/job-worker && go build -o bin/job-worker .
+# Clean everything
+clean:
+	@echo "Cleaning up Docker resources..."
+	docker-compose down -v --remove-orphans
+	docker system prune -f
 
-build-job-scheduler: ## Build job-scheduler service
-	@echo "🔨 Building job-scheduler service..."
-	cd services/job-scheduler && go build -o bin/job-scheduler .
+# Run tests
+test:
+	@echo "Running tests for all services..."
+	@echo "Job Service tests..."
+	cd services/job-service && go test ./...
+	@echo "Worker Service tests..."
+	cd services/worker-service && go test ./...
+	@echo "Notification Service tests..."
+	cd services/notification-service && go test ./...
+	@echo "Web Dashboard tests..."
+	cd services/web && go test ./...
+	@echo "CLI tests..."
+	cd services/cli && go test ./...
 
-build-notification: ## Build notification service
-	@echo "🔨 Building notification service..."
-	cd services/notification && go build -o bin/notification .
+# Run CLI tool
+cli:
+	@echo "Running CLI tool..."
+	docker-compose run --rm cli
 
-# Testing
-test: ## Run all tests
-	@echo "🧪 Running all tests..."
-	@for service in services/*; do \
-		if [ -d "$$service" ] && [ -f "$$service/go.mod" ]; then \
-			echo "Testing $$(basename $$service)..."; \
-			cd $$service && go test -v ./... && cd ../..; \
-		fi; \
-	done
-	@echo "✅ All tests completed"
+# Test CLI with sample commands
+cli-test:
+	@echo "Testing CLI with sample commands..."
+	docker-compose run --rm cli job list
+	docker-compose run --rm cli job submit email --priority high --data '{"to": "test@example.com"}'
+	docker-compose run --rm cli system stats
 
-test-unit: ## Run unit tests only
-	@echo "🧪 Running unit tests..."
-	@for service in services/*; do \
-		if [ -d "$$service" ] && [ -f "$$service/go.mod" ]; then \
-			echo "Unit testing $$(basename $$service)..."; \
-			cd $$service && go test -v -short ./... && cd ../..; \
-		fi; \
-	done
+# Individual service builds
+build-job-service:
+	@echo "Building job service..."
+	docker-compose build job-service
 
-test-integration: ## Run integration tests
-	@echo "🧪 Running integration tests..."
-	@for service in services/*; do \
-		if [ -d "$$service" ] && [ -f "$$service/go.mod" ]; then \
-			echo "Integration testing $$(basename $$service)..."; \
-			cd $$service && go test -v -tags=integration ./... && cd ../..; \
-		fi; \
-	done
+build-worker-service:
+	@echo "Building worker service..."
+	docker-compose build worker-service
 
-test-coverage: ## Run tests with coverage report
-	@echo "🧪 Running tests with coverage..."
-	@for service in services/*; do \
-		if [ -d "$$service" ] && [ -f "$$service/go.mod" ]; then \
-			echo "Coverage for $$(basename $$service)..."; \
-			cd $$service && go test -v -coverprofile=coverage.out ./... && go tool cover -html=coverage.out -o coverage.html && cd ../..; \
-		fi; \
-	done
+build-notification-service:
+	@echo "Building notification service..."
+	docker-compose build notification-service
 
-# Code Quality
-lint: ## Run linting and formatting
-	@echo "🔍 Running linting and formatting..."
-	@for service in services/*; do \
-		if [ -d "$$service" ] && [ -f "$$service/go.mod" ]; then \
-			echo "Linting $$(basename $$service)..."; \
-			cd $$service && golangci-lint run && cd ../..; \
-		fi; \
-	done
+build-web-dashboard:
+	@echo "Building web dashboard..."
+	docker-compose build web-dashboard
 
-format: ## Format all Go code
-	@echo "🎨 Formatting Go code..."
-	@for service in services/*; do \
-		if [ -d "$$service" ] && [ -f "$$service/go.mod" ]; then \
-			echo "Formatting $$(basename $$service)..."; \
-			cd $$service && go fmt ./... && cd ../..; \
-		fi; \
-	done
-
-# Dependencies
-deps: ## Download and tidy dependencies
-	@echo "📦 Managing dependencies..."
-	@for service in services/*; do \
-		if [ -d "$$service" ] && [ -f "$$service/go.mod" ]; then \
-			echo "Managing deps for $$(basename $$service)..."; \
-			cd $$service && go mod tidy && go mod download && cd ../..; \
-		fi; \
-	done
-
-# Database
-db-migrate: ## Run database migrations
-	@echo "🗄️  Running database migrations..."
-	@if [ -f "scripts/migrate.sh" ]; then \
-		./scripts/migrate.sh up; \
-	else \
-		echo "⚠️  Migration script not found"; \
-	fi
-
-db-seed: ## Seed database with test data
-	@echo "🌱 Seeding database..."
-	@if [ -f "scripts/seed.sh" ]; then \
-		./scripts/seed.sh; \
-	else \
-		echo "⚠️  Seed script not found"; \
-	fi
-
-# Docker
-docker-build: ## Build all Docker images
-	@echo "🐳 Building Docker images..."
-	docker-compose -f deployments/docker-compose/docker-compose.yml build
-
-docker-push: ## Push Docker images to registry
-	@echo "📤 Pushing Docker images..."
-	@echo "⚠️  Configure registry in docker-compose.yml first"
-
-# Kubernetes
-k8s-deploy: ## Deploy to Kubernetes
-	@echo "☸️  Deploying to Kubernetes..."
-	kubectl apply -f deployments/kubernetes/
-
-k8s-delete: ## Delete Kubernetes deployment
-	@echo "🗑️  Deleting Kubernetes deployment..."
-	kubectl delete -f deployments/kubernetes/
-
-# Monitoring
-logs: ## Show logs from all services
-	@echo "📋 Showing logs..."
-	docker-compose -f deployments/docker-compose/docker-compose.yml logs -f
-
-logs-job-api: ## Show job-api logs
-	docker-compose -f deployments/docker-compose/docker-compose.yml logs -f job-api
-
-logs-job-worker: ## Show job-worker logs
-	docker-compose -f deployments/docker-compose/docker-compose.yml logs -f job-worker
-
-# Cleanup
-clean: ## Clean build artifacts
-	@echo "🧹 Cleaning build artifacts..."
-	@for service in services/*; do \
-		if [ -d "$$service" ]; then \
-			rm -rf $$service/bin; \
-			rm -rf $$service/coverage.out; \
-			rm -rf $$service/coverage.html; \
-		fi; \
-	done
-	@echo "✅ Cleanup complete"
-
-# Demo
-demo: ## Run demo scenarios
-	@echo "🎬 Running demo scenarios..."
-	@if [ -f "scripts/demo.sh" ]; then \
-		./scripts/demo.sh; \
-	else \
-		echo "⚠️  Demo script not found"; \
-	fi
+build-cli:
+	@echo "Building CLI tool..."
+	docker-compose build cli
 
 # Health checks
-health: ## Check service health
-	@echo "🏥 Checking service health..."
-	@curl -f http://localhost:8080/health || echo "❌ Job API not healthy"
-	@curl -f http://localhost:8081/health || echo "❌ Worker not healthy"
-	@curl -f http://localhost:8082/health || echo "❌ Scheduler not healthy"
-	@curl -f http://localhost:8083/health || echo "❌ Notification not healthy" 
+health:
+	@echo "Checking service health..."
+	@echo "Job Service:"
+	curl -f http://localhost:8081/health || echo "Job Service is not healthy"
+	@echo "Worker Service:"
+	curl -f http://localhost:8082/health || echo "Worker Service is not healthy"
+	@echo "Notification Service:"
+	curl -f http://localhost:8083/health || echo "Notification Service is not healthy"
+	@echo "Web Dashboard:"
+	curl -f http://localhost:8080/health || echo "Web Dashboard is not healthy"
+
+# Database operations
+db-shell:
+	@echo "Opening PostgreSQL shell..."
+	docker-compose exec postgres psql -U jobqueue -d sol_jobqueue
+
+db-backup:
+	@echo "Creating database backup..."
+	docker-compose exec postgres pg_dump -U jobqueue sol_jobqueue > backup_$(shell date +%Y%m%d_%H%M%S).sql
+
+# Development helpers
+dev-setup:
+	@echo "Setting up development environment..."
+	@echo "Installing dependencies..."
+	cd services/job-service && go mod tidy
+	cd services/worker-service && go mod tidy
+	cd services/notification-service && go mod tidy
+	cd services/web && go mod tidy
+	cd services/cli && go mod tidy
+	@echo "Development environment ready!"
+
+# Quick start for development
+dev:
+	@echo "Starting development environment..."
+	make build
+	make up
+	@echo "Services are starting up..."
+	@echo "Web Dashboard: http://localhost:8080"
+	@echo "Job Service API: http://localhost:8081"
+	@echo "Worker Service API: http://localhost:8082"
+	@echo "Notification Service API: http://localhost:8083"
+	@echo "NATS: localhost:4222"
+	@echo "PostgreSQL: localhost:5432"
+	@echo "Redis: localhost:6379"
+	@echo ""
+	@echo "Use 'make logs' to view logs"
+	@echo "Use 'make down' to stop services" 

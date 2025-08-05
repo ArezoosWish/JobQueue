@@ -1,0 +1,26 @@
+services:
+  job_service:
+    url: "http://localhost:8081"
+    timeout: 10s
+    enabled: true
+  worker_service:
+    url: "http://localhost:8082"
+    timeout: 10s
+    enabled: true
+  scheduler_service:
+    url: "http://localhost:8085"
+    timeout: 10s
+    enabled: true
+  notification_service:
+    url: "http://localhost:8083"
+    timeout: 10s
+    enabled: true
+
+output:
+  format: "table"  # json, table, yaml
+  color: true
+  quiet: false
+
+logging:
+  level: "info"
+  format: "text" 
